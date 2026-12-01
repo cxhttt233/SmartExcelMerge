@@ -7,6 +7,7 @@ on:
       - feature/smartmerge-view-session-20261119
       - fix/cancel-large-diff-20261119
       - fix/hang-diagnostics-20261119
+      - fix/ignore-styles-fast-20261201
       - master
     paths:
       - 'ExcelMerge.GUI/**'
@@ -46,16 +47,16 @@ jobs:
           Copy-Item 'docs/demo/smart-diff-after.xlsx' 'ExcelMerge.GUI/bin/Release/samples/'
           Copy-Item 'docs/demo/视图整理试用说明.txt' 'ExcelMerge.GUI/bin/Release/试用说明.txt'
           Copy-Item 'docs/demo/诊断日志使用说明.txt' 'ExcelMerge.GUI/bin/Release/诊断日志使用说明.txt'
-          Compress-Archive -Path 'ExcelMerge.GUI/bin/Release/*' -DestinationPath 'SmartMerge-20261119-hang-diagnostics-Windows-EXE.zip' -Force
+          Compress-Archive -Path 'ExcelMerge.GUI/bin/Release/*' -DestinationPath 'SmartMerge-20261201-ignore-styles-Windows-EXE.zip' -Force
       - name: Upload portable Windows EXE
         uses: actions/upload-artifact@v4
         with:
-          name: SmartMerge-HangDiagnostics-Windows-EXE
-          path: SmartMerge-20261119-hang-diagnostics-Windows-EXE.zip
+          name: SmartMerge-IgnoreStyles-Windows-EXE
+          path: SmartMerge-20261201-ignore-styles-Windows-EXE.zip
       - name: Publish tested release from master only
         if: github.ref == 'refs/heads/master'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.3.10-hang-diagnostics --repo cxhttt233/SmartExcelMerge --target "${{ github.sha }}" --title "SmartMerge 1.3.10 Hang Diagnostics" --notes "Local diagnostic logging for Excel parsing, workbook range, row matching, progress, cancel and crashes. See included Chinese guide. No automatic uploads." '.\SmartMerge-20261119-hang-diagnostics-Windows-EXE.zip'
+          gh release create v1.3.10-hang-diagnostics --repo cxhttt233/SmartExcelMerge --target "${{ github.sha }}" --title "SmartMerge 1.3.10 Hang Diagnostics" --notes "Local diagnostic logging for Excel parsing, workbook range, row matching, progress, cancel and crashes. See included Chinese guide. No automatic uploads." '.\SmartMerge-20261201-ignore-styles-Windows-EXE.zip'

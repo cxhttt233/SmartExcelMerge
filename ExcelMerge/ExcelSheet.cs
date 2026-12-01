@@ -38,6 +38,11 @@ namespace ExcelMerge
             return CreateSheet(rows, config);
         }
 
+        internal static ExcelSheet CreateFromRows(IEnumerable<ExcelRow> rows, ExcelSheetReadConfig config)
+        {
+            return CreateSheet(rows, config);
+        }
+
         private static ExcelSheet CreateSheet(IEnumerable<ExcelRow> rows, ExcelSheetReadConfig config)
         {
             var sheet = CreateSheet(rows);

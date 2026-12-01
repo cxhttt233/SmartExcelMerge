@@ -21,6 +21,12 @@ namespace ExcelMerge
             if (Path.GetExtension(path) == ".tsv")
                 return CreateFromTsv(path, config);
 
+            if (XlsxContentReader.Supports(path))
+            {
+                ComparisonTelemetry.Report("workbook.content_only_xlsx " + Path.GetFileName(path));
+                return XlsxContentReader.ReadWorkbook(path, config);
+            }
+
             ComparisonTelemetry.Report("workbook.open " + Path.GetFileName(path));
             var wb = new ExcelWorkbook();
             using (var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
@@ -64,6 +70,9 @@ namespace ExcelMerge
             {
                 return new[] { System.IO.Path.GetFileName(path) };
             }
+
+            if (XlsxContentReader.Supports(path))
+                return XlsxContentReader.ReadSheetNames(path);
 
             var names = new List<string>();
             using (var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))

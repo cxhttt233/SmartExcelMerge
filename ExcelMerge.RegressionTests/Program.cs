@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Text;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -43,6 +46,7 @@ namespace ExcelMerge.RegressionTests
             Run("background error reaches caller", BackgroundErrorSmoke);
             Run("large sheets with no reliable key fail fast", LargeNoKeyFailsFast);
             Run("many added rows are matched efficiently", LargeAddedRows);
+            Run("xlsx content-only reader ignores styles", XlsxContentOnlyIgnoresStyles);
             Console.WriteLine(failures == 0 ? "All regression tests passed." : failures + " failed.");
             return failures == 0 ? 0 : 1;
         }
@@ -480,6 +484,75 @@ namespace ExcelMerge.RegressionTests
                 foreach (var descendant in LogicalDescendants<T>(dependencyObject))
                     yield return descendant;
             }
+        }
+
+        private static void XlsxContentOnlyIgnoresStyles()
+        {
+            var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".xlsx");
+            try
+            {
+                using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+                using (var archive = new ZipArchive(file, ZipArchiveMode.Create, false))
+                {
+                    WriteZipEntry(archive, "_rels/.rels",
+                        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+                        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+                        "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>" +
+                        "</Relationships>");
+                    WriteZipEntry(archive, "xl/workbook.xml",
+                        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+                        "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" " +
+                        "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">" +
+                        "<sheets><sheet name=\"Data\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>");
+                    WriteZipEntry(archive, "xl/_rels/workbook.xml.rels",
+                        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+                        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+                        "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/>" +
+                        "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings\" Target=\"sharedStrings.xml\"/>" +
+                        "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>" +
+                        "</Relationships>");
+                    WriteZipEntry(archive, "xl/sharedStrings.xml",
+                        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+                        "<sst xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" count=\"2\" uniqueCount=\"2\">" +
+                        "<si><t>ID</t></si><si><r><t>Reservoir</t></r></si></sst>");
+                    WriteZipEntry(archive, "xl/styles.xml",
+                        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+                        "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">" +
+                        "<numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"yyyy-mm-dd\"/></numFmts>" +
+                        "<cellXfs count=\"1\"><xf numFmtId=\"164\"/></cellXfs></styleSheet>");
+                    WriteZipEntry(archive, "xl/worksheets/sheet1.xml",
+                        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+                        "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>" +
+                        "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"inlineStr\"><is><t>Name</t></is></c></row>" +
+                        "<row r=\"2\"><c r=\"A2\" s=\"0\" t=\"n\"><v>45292</v></c><c r=\"B2\" t=\"s\"><v>1</v></c><c r=\"C2\"><f>1+1</f><v>2</v></c></row>" +
+                        "</sheetData></worksheet>");
+                }
+
+                var names = ExcelWorkbook.GetSheetNames(path).ToList();
+                Assert(names.Count == 1 && names[0] == "Data", "sheet names read without opening styles");
+
+                var workbook = ExcelWorkbook.Create(path, new ExcelSheetReadConfig());
+                Assert(workbook.Sheets.ContainsKey("Data"), "worksheet loaded");
+                var rows = workbook.Sheets["Data"].Rows;
+                Assert(rows.Count == 2, "two physical rows loaded");
+                Assert(rows[0].Cells[0].Value == "ID" && rows[0].Cells[1].Value == "Name", "shared and inline strings");
+                Assert(rows[1].Cells[0].Value == "45292", "date-like numeric value is read without applying number format");
+                Assert(rows[1].Cells[1].Value == "Reservoir", "rich shared string");
+                Assert(rows[1].Cells[2].Value == "2", "formula cached result");
+            }
+            finally
+            {
+                if (File.Exists(path))
+                    File.Delete(path);
+            }
+        }
+
+        private static void WriteZipEntry(ZipArchive archive, string path, string content)
+        {
+            var entry = archive.CreateEntry(path, CompressionLevel.Optimal);
+            using (var stream = entry.Open())
+            using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+                writer.Write(content);
         }
 
         private static void Run(string name, Action test)
