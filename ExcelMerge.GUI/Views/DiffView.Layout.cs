@@ -616,7 +616,7 @@ namespace ExcelMerge.GUI.Views
             ApplyColumnFilters();
         }
 
-        private void ExcelReadModeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void ExcelReadModeComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
         {
             if (isInitializingExcelReadMode || ExcelReadModeComboBox == null || App.Instance == null ||
                 App.Instance.Setting == null || ExcelReadModeComboBox.SelectedIndex < 0)
