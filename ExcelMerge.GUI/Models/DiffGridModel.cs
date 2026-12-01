@@ -26,10 +26,31 @@ namespace ExcelMerge.GUI.Models
         private readonly HashSet<int> pinnedRows = new HashSet<int>();
         private readonly HashSet<int> pinnedColumns = new HashSet<int>();
         private readonly HashSet<int> diffHiddenRows = new HashSet<int>();
+        private readonly HashSet<int> filterHiddenRows = new HashSet<int>();
+        private readonly HashSet<int> activeFilterColumns = new HashSet<int>();
 
         public IEnumerable<int> GetManuallyHiddenRows()
         {
             return manuallyHiddenRows.OrderBy(i => i).ToArray();
+        }
+
+        public int FilterHiddenRowCount { get { return filterHiddenRows.Count; } }
+
+        public void SetFilterHiddenRows(IEnumerable<int> indices)
+        {
+            filterHiddenRows.Clear();
+            if (indices != null)
+                filterHiddenRows.UnionWith(indices.Where(i => i >= 0 && i < RowCount));
+            RefreshRowArrangement();
+        }
+
+        public void SetActiveFilterColumns(IEnumerable<int> columns)
+        {
+            activeFilterColumns.Clear();
+            if (columns != null)
+                activeFilterColumns.UnionWith(columns.Where(i => i >= 0 && i < ColumnCount));
+            foreach (var column in Enumerable.Range(0, ColumnCount))
+                InvalidateColumnHeader(column);
         }
 
         public IEnumerable<int> GetManuallyHiddenColumns()
@@ -176,6 +197,7 @@ namespace ExcelMerge.GUI.Models
         {
             var hidden = new HashSet<int>(diffHiddenRows);
             hidden.UnionWith(manuallyHiddenRows);
+            hidden.UnionWith(filterHiddenRows);
             var frozen = new HashSet<int>(pinnedRows);
             frozen.ExceptWith(hidden);
 
@@ -263,7 +285,7 @@ namespace ExcelMerge.GUI.Models
             App.Instance.OnSettingUpdated += () => { InvalidateAll(); };
         }
 
-        public override string GetColumnHeaderText(int column)
+        public string GetRawColumnHeaderText(int column)
         {
             ExcelCellDiff cellDiff;
             if (TryGetCellDiff(ColumnHeaderIndex, column, out cellDiff))
@@ -272,16 +294,26 @@ namespace ExcelMerge.GUI.Models
             return string.Empty;
         }
 
+        public override string GetColumnHeaderText(int column)
+        {
+            var header = GetRawColumnHeaderText(column);
+            // Every column advertises its dropdown; active filters use a solid indicator.
+            return activeFilterColumns.Contains(column) ? "▼ " + header : "▾ " + header;
+        }
+
         public override string GetRowHeaderText(int row)
         {
+            string header;
             if (RowHeaderIndex < 0)
-                return base.GetRowHeaderText(row);
+                header = base.GetRowHeaderText(row);
+            else
+            {
+                ExcelCellDiff cellDiff;
+                header = TryGetCellDiff(row, RowHeaderIndex, out cellDiff)
+                    ? GetCellText(cellDiff) : string.Empty;
+            }
 
-            ExcelCellDiff cellDiff;
-            if (TryGetCellDiff(row, RowHeaderIndex, out cellDiff))
-                return GetCellText(cellDiff);
-
-            return string.Empty;
+            return header;
         }
 
         public override string GetCellText(int row, int column)
@@ -781,7 +813,7 @@ namespace ExcelMerge.GUI.Models
         {
             for (int i = 0; i < columnCount; i++)
             {
-                if (columnHeaderName == GetColumnHeaderText(i))
+                if (columnHeaderName == GetRawColumnHeaderText(i))
                 {
                     SetRowHeader(i);
                     return;

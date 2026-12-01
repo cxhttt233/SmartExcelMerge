@@ -5,6 +5,7 @@ using System.Windows;
 using ExcelMerge.GUI.Commands;
 using ExcelMerge.GUI.Settings;
 using ExcelMerge.GUI.Diagnostics;
+using ExcelMerge;
 
 namespace ExcelMerge.GUI
 {
@@ -23,6 +24,7 @@ namespace ExcelMerge.GUI
             RuntimeLog.Start(app.Dispatcher);
             RuntimeLog.Write("BOOT", "Loading settings");
             app.Setting = ApplicationSetting.Load();
+            ExcelWorkbook.UseFastContentOnlyReader = app.Setting.UseFastContentOnlyReader;
             app.Setting.EnsureCulture();
             app.Setting.Culture = "zh-CN";
             app.UpdateResourceCulture();

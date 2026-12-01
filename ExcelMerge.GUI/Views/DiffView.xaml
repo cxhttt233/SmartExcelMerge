@@ -93,6 +93,7 @@
               <MenuItem Header="恢复默认列顺序（取消置左）" Click="RestoreColumnOrder_Click"/>
               <Separator/>
               <MenuItem Header="恢复全部视图调整" Click="RestoreViewLayout_Click"/>
+              <MenuItem Header="清除全部列筛选" Click="ClearAllColumnFilters_Click"/>
               <Separator/>
               <MenuItem Header="本次会话自动记住各工作表的布局" IsEnabled="False"/>
               <Separator/>
@@ -101,6 +102,15 @@
           </Menu>
           <TextBlock x:Name="ViewLayoutStatusTextBlock" VerticalAlignment="Center" Margin="4,0,3,0"
                      Foreground="DimGray" FontSize="11" MaxWidth="250" TextTrimming="CharacterEllipsis"/>
+
+          <GroupBox Header="Excel读取方式" Margin="8,0,0,0" VerticalAlignment="Center">
+            <ComboBox x:Name="ExcelReadModeComboBox" Width="165" Margin="3"
+                      SelectionChanged="ExcelReadModeComboBox_SelectionChanged"
+                      ToolTip="快速模式跳过样式解析；传统模式使用原有 NPOI 读取方式">
+              <ComboBoxItem Content="快速内容读取（推荐）"/>
+              <ComboBoxItem Content="传统兼容读取"/>
+            </ComboBox>
+          </GroupBox>
 
           <!--Src-->
           <GroupBox Header="{x:Static props:Resources.Word_SrcFile}" Margin="10,0,0,0">
@@ -349,9 +359,6 @@
       </Grid>
     </Border>
 
-    <Border Grid.Column="0" Grid.Row="2" Margin="5, 5, 5, 20"
-            SizeChanged="LocationGrid_SizeChanged"/>
-
     <!--Dst Location Grid-->
     <Border BorderBrush="LightGray" BorderThickness="1" Grid.Column="1" Grid.Row="1" Margin="5, 5, 5, 20">
       <Grid x:Name="DstLocationGrid" ShowGridLines="False"
@@ -368,7 +375,13 @@
     </Border>
 
     <!--Src Grid-->
-    <fg:FastGridControl x:Name="SrcDataGrid" Grid.Column="2" Grid.Row="1" Margin="1, 45, 1, 1"
+    <Grid x:Name="SrcPaneGrid" Grid.Column="2" Grid.Row="1">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="72" MinHeight="32"/>
+        <RowDefinition Height="6"/>
+        <RowDefinition Height="*"/>
+      </Grid.RowDefinitions>
+      <fg:FastGridControl x:Name="SrcDataGrid" Grid.Row="2" Margin="1"
                         IsTransposed="{Binding IsChecked, ElementName=chbIsTransposed1, Mode=TwoWay}"
                         UseClearType="{Binding IsChecked, ElementName=chbClearType1}"
                         IsReadOnly="True"
@@ -412,9 +425,9 @@
         </ContextMenu>
       </fg:FastGridControl.ContextMenu>
 
-    </fg:FastGridControl>
+      </fg:FastGridControl>
 
-    <RichTextBox x:Name="SrcValueTextBox" Grid.Column="2" Grid.Row="1" Height="30" Margin="1" VerticalAlignment="Top"
+      <RichTextBox x:Name="SrcValueTextBox" Grid.Row="0" MinHeight="32" Margin="1" VerticalAlignment="Stretch"
                  GotFocus="ValueTextBox_GotFocus"
                  LostFocus="ValueTextBox_LostFocus"
                  Focusable="True"
@@ -422,11 +435,21 @@
                  HorizontalScrollBarVisibility="Auto"
                  ScrollViewer.ScrollChanged ="ValuteTextBox_ScrollChanged"
                  />
+      <GridSplitter Grid.Row="1" Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                    ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Background="#FFD4D9DE"/>
+    </Grid>
 
-    <GridSplitter Grid.Column="3" Grid.Row="2" Width="5" HorizontalAlignment="Center"/>
+    <GridSplitter Grid.Column="3" Grid.Row="1" Width="5" HorizontalAlignment="Center"
+                  VerticalAlignment="Stretch" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"/>
 
     <!--Dst Grid-->
-    <fg:FastGridControl x:Name="DstDataGrid" Grid.Column="4" Grid.Row="1" Margin="1, 45, 1, 1" 
+    <Grid x:Name="DstPaneGrid" Grid.Column="4" Grid.Row="1">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="72" MinHeight="32"/>
+        <RowDefinition Height="6"/>
+        <RowDefinition Height="*"/>
+      </Grid.RowDefinitions>
+      <fg:FastGridControl x:Name="DstDataGrid" Grid.Row="2" Margin="1"
                         IsTransposed="{Binding IsChecked, ElementName=chbIsTransposed1, Mode=TwoWay}"
                         UseClearType="{Binding IsChecked, ElementName=chbClearType1}"
                         IsReadOnly="True"
@@ -476,9 +499,9 @@
         </ContextMenu>
       </fg:FastGridControl.ContextMenu>
 
-    </fg:FastGridControl>
+      </fg:FastGridControl>
 
-    <RichTextBox x:Name="DstValueTextBox" Grid.Column="4" Grid.Row="1" Height="30" Margin="1" VerticalAlignment="Top"
+      <RichTextBox x:Name="DstValueTextBox" Grid.Row="0" MinHeight="32" Margin="1" VerticalAlignment="Stretch"
                  GotFocus="ValueTextBox_GotFocus"
                  LostFocus="ValueTextBox_LostFocus"
                  Focusable="True"
@@ -486,6 +509,9 @@
                  HorizontalScrollBarVisibility="Auto"
                  ScrollViewer.ScrollChanged ="ValuteTextBox_ScrollChanged"
                  />
+      <GridSplitter Grid.Row="1" Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                    ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Background="#FFD4D9DE"/>
+    </Grid>
 
   </Grid>
 </UserControl>

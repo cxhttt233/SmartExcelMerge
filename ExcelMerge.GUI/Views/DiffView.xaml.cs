@@ -31,6 +31,7 @@ namespace ExcelMerge.GUI.Views
 
         private FastGridControl copyTargetGrid;
         private bool isLoaded;
+        private bool isInitializingExcelReadMode = true;
         private bool isExecutingDiff;
         private bool isSynchronizingSheetSelection;
         private bool isWindowClosingHandlerAttached;
@@ -79,6 +80,14 @@ namespace ExcelMerge.GUI.Views
             InitializeComponent();
             InitializeContainer();
             InitializeEventListeners();
+
+            ExcelReadModeComboBox.SelectedIndex = App.Instance.Setting.UseFastContentOnlyReader ? 0 : 1;
+            SrcPaneGrid.RowDefinitions[0].Height = new GridLength(App.Instance.Setting.SourceValuePreviewHeight, GridUnitType.Pixel);
+            DstPaneGrid.RowDefinitions[0].Height = new GridLength(App.Instance.Setting.DestinationValuePreviewHeight, GridUnitType.Pixel);
+            isInitializingExcelReadMode = false;
+
+            SrcDataGrid.ColumnHeaderClick += Grid_ColumnHeaderClick;
+            DstDataGrid.ColumnHeaderClick += Grid_ColumnHeaderClick;
 
             App.Instance.OnSettingUpdated += OnApplicationSettingUpdated;
 
@@ -828,6 +837,7 @@ namespace ExcelMerge.GUI.Views
             SrcDataGrid.Model = new DiffGridModel(diff, DiffType.Source);
             DstDataGrid.IsReadOnly = !CanEditDst();
             DstDataGrid.Model = new DiffGridModel(diff, DiffType.Dest, CanEditDst() ? (Action<int, int, string>)ApplyDstCellEdit : null);
+            EnsureColumnFilterContext(srcSheetName, dstSheetName);
             RestoreSessionViewLayout(srcSheetName, dstSheetName);
             RefreshViewLayoutStatus();
 
@@ -1137,18 +1147,30 @@ namespace ExcelMerge.GUI.Views
         private void DiffWindow_Closing(object sender, CancelEventArgs e)
         {
             var viewModel = GetViewModel();
-            if (viewModel == null || !viewModel.HasUnsavedEdits)
-                return;
-
-            var result = MessageBox.Show("关闭前是否保存对修改后表格所做的更改？", "ExcelMerge", MessageBoxButton.YesNoCancel);
-            if (result == MessageBoxResult.Cancel)
+            if (viewModel != null && viewModel.HasUnsavedEdits)
             {
-                e.Cancel = true;
-                return;
+                var result = MessageBox.Show("关闭前是否保存对修改后表格所做的更改？", "ExcelMerge", MessageBoxButton.YesNoCancel);
+                if (result == MessageBoxResult.Cancel)
+                {
+                    e.Cancel = true;
+                    return;
+                }
+
+                if (result == MessageBoxResult.Yes && !SaveDstEdits())
+                {
+                    e.Cancel = true;
+                    return;
+                }
             }
 
-            if (result == MessageBoxResult.Yes && !SaveDstEdits())
-                e.Cancel = true;
+            if (!e.Cancel && App.Instance != null && App.Instance.Setting != null)
+            {
+                App.Instance.Setting.SourceValuePreviewHeight = (int)Math.Round(
+                    Math.Max(32, Math.Min(500, SrcPaneGrid.RowDefinitions[0].ActualHeight)));
+                App.Instance.Setting.DestinationValuePreviewHeight = (int)Math.Round(
+                    Math.Max(32, Math.Min(500, DstPaneGrid.RowDefinitions[0].ActualHeight)));
+                App.Instance.Setting.Save();
+            }
         }
 
         private FileSetting FindFilseSetting(string fileName, int sheetIndex, string sheetName, bool isStartup)
@@ -1289,6 +1311,7 @@ namespace ExcelMerge.GUI.Views
 
             var args = new DiffViewEventArgs<FastGridControl>(null, container, TargetType.First);
             DataGridEventDispatcher.Instance.DispatchDisplayFormatChangeEvent(args, false);
+            ApplyColumnFilters();
         }
 
         private void ShowOnlyDiffRadioButton_Checked(object sender, RoutedEventArgs e)
@@ -1311,8 +1334,12 @@ namespace ExcelMerge.GUI.Views
 
         private void ApplyDiffCategoryFilters()
         {
-            if (ShowOnlyDiffRadioButton == null || ShowOnlyDiffRadioButton.IsChecked != true ||
-                ShowAddedRowsCheckBox == null || ShowModifiedRowsCheckBox == null || ShowRemovedRowsCheckBox == null)
+            if (ShowOnlyDiffRadioButton == null || ShowOnlyDiffRadioButton.IsChecked != true)
+            {
+                ApplyColumnFilters();
+                return;
+            }
+            if (ShowAddedRowsCheckBox == null || ShowModifiedRowsCheckBox == null || ShowRemovedRowsCheckBox == null)
                 return;
 
             foreach (var grid in new[] { SrcDataGrid, DstDataGrid })
@@ -1328,6 +1355,7 @@ namespace ExcelMerge.GUI.Views
                 DataGridEventDispatcher.Instance.DispatchModelUpdateEvent(args);
                 grid.FirstVisibleRowScrollIndex = 0;
             }
+            ApplyColumnFilters();
         }
 
         private bool ValidateDataGrids()
@@ -1843,10 +1871,10 @@ namespace ExcelMerge.GUI.Views
                     if (srcText == dstText)
                         continue;
 
-                    var colHeaderText = srcModel.GetColumnHeaderText(cell.Column.Value);
+                    var colHeaderText = srcModel.GetRawColumnHeaderText(cell.Column.Value);
 
                     if (string.IsNullOrEmpty(colHeaderText))
-                        colHeaderText = dstModel.GetColumnHeaderText(cell.Column.Value);
+                        colHeaderText = dstModel.GetRawColumnHeaderText(cell.Column.Value);
 
                     if (string.IsNullOrEmpty(srcText))
                         srcText = Properties.Resources.Word_Blank;

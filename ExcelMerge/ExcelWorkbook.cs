@@ -6,6 +6,9 @@ namespace ExcelMerge
 {
     public class ExcelWorkbook
     {
+        // Fast OOXML content reading avoids parsing styles.xml; legacy mode retains NPOI compatibility.
+        public static bool UseFastContentOnlyReader { get; set; } = true;
+
         public Dictionary<string, ExcelSheet> Sheets { get; private set; }
 
         public ExcelWorkbook()
@@ -21,7 +24,7 @@ namespace ExcelMerge
             if (Path.GetExtension(path) == ".tsv")
                 return CreateFromTsv(path, config);
 
-            if (XlsxContentReader.Supports(path))
+            if (UseFastContentOnlyReader && XlsxContentReader.Supports(path))
             {
                 ComparisonTelemetry.Report("workbook.content_only_xlsx " + Path.GetFileName(path));
                 return XlsxContentReader.ReadWorkbook(path, config);
@@ -71,7 +74,7 @@ namespace ExcelMerge
                 return new[] { System.IO.Path.GetFileName(path) };
             }
 
-            if (XlsxContentReader.Supports(path))
+            if (UseFastContentOnlyReader && XlsxContentReader.Supports(path))
                 return XlsxContentReader.ReadSheetNames(path);
 
             var names = new List<string>();

@@ -72,6 +72,28 @@ namespace ExcelMerge.GUI.Settings
             set { SetProperty(ref useSmartTableDiff, value); }
         }
 
+        // Fast content-only parsing is the default; switch to NPOI when legacy Excel behavior is required.
+        private bool useFastContentOnlyReader = true;
+        public bool UseFastContentOnlyReader
+        {
+            get { return useFastContentOnlyReader; }
+            set { SetProperty(ref useFastContentOnlyReader, value); }
+        }
+
+        private int sourceValuePreviewHeight = 72;
+        public int SourceValuePreviewHeight
+        {
+            get { return sourceValuePreviewHeight; }
+            set { SetProperty(ref sourceValuePreviewHeight, value); }
+        }
+
+        private int destinationValuePreviewHeight = 72;
+        public int DestinationValuePreviewHeight
+        {
+            get { return destinationValuePreviewHeight; }
+            set { SetProperty(ref destinationValuePreviewHeight, value); }
+        }
+
         private ObservableCollection<string> alternatingColorStrings = new ObservableCollection<string>
         {
             "#FFFFFF", "#FAFAFA",
@@ -285,6 +307,17 @@ namespace ExcelMerge.GUI.Settings
         public override bool Ensure(bool isChanged = false)
         {
             isChanged = EnsureCulture(isChanged);
+
+            if (SourceValuePreviewHeight < 32 || SourceValuePreviewHeight > 500)
+            {
+                SourceValuePreviewHeight = 72;
+                isChanged = true;
+            }
+            if (DestinationValuePreviewHeight < 32 || DestinationValuePreviewHeight > 500)
+            {
+                DestinationValuePreviewHeight = 72;
+                isChanged = true;
+            }
 
             if (AlternatingColorStrings == null || !AlternatingColorStrings.Any())
             {
