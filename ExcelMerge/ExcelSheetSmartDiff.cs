@@ -168,8 +168,32 @@ namespace ExcelMerge
             cancellation.ThrowIfCancellationRequested();
             ComparisonTelemetry.Report("smart.build_diff");
             var result = CreateSmartSheetDiff(rows, columns, cancellation);
+            if (rowKey != null)
+            {
+                // Capture the actual matching key before synthetic columns are removed.
+                var identity = new StringBuilder();
+                identity.Append(rowKey.SrcColumnIndex).Append('/').Append(rowKey.DstColumnIndex).Append('|');
+                foreach (var row in rows)
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    AppendLayoutKey(identity, row.SrcRow, rowKey.SrcColumnIndex);
+                    AppendLayoutKey(identity, row.DstRow, rowKey.DstColumnIndex);
+                }
+                result.RowIdentitySignature = identity.ToString();
+            }
             ComparisonTelemetry.Report("smart.done");
             return result;
+        }
+
+        private static void AppendLayoutKey(StringBuilder identity, ExcelRow row, int column)
+        {
+            if (row == null)
+            {
+                identity.Append("-1:");
+                return;
+            }
+            var value = NormalizeKey(GetCellValue(row, column));
+            identity.Append(value.Length).Append(':').Append(value);
         }
 
         private static SmartHeaderContext CreateSmartHeaderContext(ExcelSheet src, ExcelSheet dst, ExcelSheetDiffConfig config)

@@ -54,7 +54,15 @@ namespace ExcelMerge.GUI.Views
                 return;
 
             var models = BothDiffModels().ToList();
-            if (models.Count != 2 || !models.All(model => model.TryRestoreLayout(snapshot)))
+            if (models.Count != 2 || !models.All(model => model.CanRestoreLayout(snapshot)))
+            {
+                sessionViewLayouts.Remove(activeViewLayoutKey);
+                viewLayoutWasReset = true;
+                return;
+            }
+
+            // Both signatures matched before either grid is mutated.
+            if (!models.All(model => model.TryRestoreLayout(snapshot)))
             {
                 sessionViewLayouts.Remove(activeViewLayoutKey);
                 viewLayoutWasReset = true;

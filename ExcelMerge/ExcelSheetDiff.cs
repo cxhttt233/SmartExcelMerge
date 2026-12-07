@@ -1,10 +1,11 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace ExcelMerge
 {
     public class ExcelSheetDiff
     {
+        public string RowIdentitySignature { get; internal set; } = string.Empty;
         public SortedDictionary<int, ExcelRowDiff> Rows { get; private set; }
         public SortedDictionary<int, ExcelColumnStatus> Columns { get; private set; }
 

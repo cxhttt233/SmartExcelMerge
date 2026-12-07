@@ -245,6 +245,28 @@ namespace ExcelMerge.RegressionTests
             restored.ShowEqualRows();
             Assert(restored.GetHiddenRows(null).Contains(2), "manual hidden row survives diff toggle");
 
+            // Explicit identity contract: ordinary destination edits preserve layout.
+            RowKeySelectionRuntime.SetManualSelection(0, 0, new[] { "ID" });
+            var keyedSource = Sheet(new[] { "ID", "Name", "Value" }, new[] { "1", "A", "10" },
+                new[] { "2", "B", "20" }, new[] { "3", "C", "30" });
+            var keyedOriginal = new DiffGridModel(ExcelSheet.Diff(keyedSource,
+                Sheet(new[] { "ID", "Name", "Value" }, new[] { "1", "A", "11" },
+                    new[] { "2", "B", "20" }, new[] { "3", "C", "31" }), Config()), DiffType.Dest);
+            keyedOriginal.HideUserRows(new[] { 2 });
+            var keyedSnapshot = keyedOriginal.CaptureLayout();
+            var edited = new DiffGridModel(ExcelSheet.Diff(keyedSource,
+                Sheet(new[] { "ID", "Name", "Value" }, new[] { "1", "A", "11" },
+                    new[] { "2", "B", "99" }, new[] { "3", "C", "31" }), Config()), DiffType.Dest);
+            Assert(edited.TryRestoreLayout(keyedSnapshot), "non-key destination edit preserves layout");
+            Assert(edited.GetHiddenRows(null).Contains(2), "non-key edit preserves hidden row");
+            var replaced = new DiffGridModel(ExcelSheet.Diff(
+                Sheet(new[] { "ID", "Name", "Value" }, new[] { "1", "A", "10" },
+                    new[] { "9", "B", "20" }, new[] { "3", "C", "30" }),
+                Sheet(new[] { "ID", "Name", "Value" }, new[] { "1", "A", "11" },
+                    new[] { "9", "B", "20" }, new[] { "3", "C", "31" }), Config()), DiffType.Dest);
+            Assert(!replaced.TryRestoreLayout(keyedSnapshot), "changed stable ID rejects old layout");
+            RowKeySelectionRuntime.Clear();
+
             var changed = ExcelSheet.Diff(
                 Sheet(new[] { "ID", "Name", "Value" }, new[] { "1", "A", "10" },
                     new[] { "2", "B", "20" }, new[] { "3", "Different", "30" }),

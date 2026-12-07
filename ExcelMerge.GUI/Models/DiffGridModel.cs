@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -55,6 +55,8 @@ namespace ExcelMerge.GUI.Models
         {
             var signature = new StringBuilder();
             signature.Append(RowCount).Append('/').Append(ColumnCount).Append('|');
+            var identity = SheetDiff.RowIdentitySignature;
+            signature.Append(identity.Length).Append('#').Append(identity);
             foreach (var row in SheetDiff.Rows)
             {
                 var first = row.Value.Cells.Values.FirstOrDefault();
@@ -65,11 +67,17 @@ namespace ExcelMerge.GUI.Models
                              .Append('/')
                              .Append(first.DstCell == null ? -1 : first.DstCell.OriginalRowIndex);
                 }
-                // Include the first two source-cell values to detect shifted names/record identity.
-                foreach (var cell in row.Value.Cells.Values.Take(2))
+                // Layout identity is structural: edits to cell values must not discard
+                // hidden/pinned positions, while row/column mapping changes must.
+                foreach (var entry in row.Value.Cells)
                 {
-                    var v = cell.SrcCell == null ? "" : cell.SrcCell.Value ?? "";
-                    signature.Append(':').Append(v.Length).Append('#').Append(v);
+                    var cell = entry.Value;
+                    var key = Convert.ToString(entry.Key) ?? "";
+                    signature.Append(':').Append(key.Length).Append('#').Append(key);
+                    signature.Append('/').Append(cell.SrcCell == null ? -1 : cell.SrcCell.OriginalRowIndex);
+                    signature.Append('/').Append(cell.DstCell == null ? -1 : cell.DstCell.OriginalRowIndex);
+                    signature.Append('/').Append(cell.SrcCell == null ? -1 : cell.SrcCell.OriginalColumnIndex);
+                    signature.Append('/').Append(cell.DstCell == null ? -1 : cell.DstCell.OriginalColumnIndex);
                 }
                 signature.Append(';');
             }
@@ -88,9 +96,15 @@ namespace ExcelMerge.GUI.Models
             };
         }
 
+        // Validation must not mutate either grid: the caller checks both sides first.
+        public bool CanRestoreLayout(ViewLayoutSnapshot snapshot)
+        {
+            return snapshot != null && snapshot.Signature == GetLayoutSignature();
+        }
+
         public bool TryRestoreLayout(ViewLayoutSnapshot snapshot)
         {
-            if (snapshot == null || snapshot.Signature != GetLayoutSignature())
+            if (!CanRestoreLayout(snapshot))
                 return false;
 
             manuallyHiddenRows.Clear();

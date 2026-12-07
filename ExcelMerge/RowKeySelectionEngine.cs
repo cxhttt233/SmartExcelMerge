@@ -332,7 +332,10 @@ namespace ExcelMerge
                 if (value.Length == 0) return string.Empty;
                 values.Add(value);
             }
-            return string.Join("\u001f", values);
+            // Length framing prevents different field tuples from sharing a composite key.
+            // Preserve the existing single-column matching semantics.
+            return values.Count == 1 ? values[0] : string.Concat(values.Select(value =>
+                value.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + value));
         }
 
         private static ExcelRow GetRow(ExcelSheet sheet, int index) { ExcelRow row; return sheet.Rows.TryGetValue(index, out row) ? row : null; }
