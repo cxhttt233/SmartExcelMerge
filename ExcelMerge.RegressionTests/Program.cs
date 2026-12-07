@@ -269,9 +269,9 @@ namespace ExcelMerge.RegressionTests
 
             var changed = ExcelSheet.Diff(
                 Sheet(new[] { "ID", "Name", "Value" }, new[] { "1", "A", "10" },
-                    new[] { "2", "B", "20" }, new[] { "3", "Different", "30" }),
+                    new[] { "2", "B", "20" }, new[] { "9", "Different", "30" }),
                 Sheet(new[] { "ID", "Name", "Value" }, new[] { "1", "A", "11" },
-                    new[] { "2", "B", "20" }, new[] { "3", "Different", "31" }),
+                    new[] { "2", "B", "20" }, new[] { "9", "Different", "31" }),
                 Config());
             var fresh = new DiffGridModel(changed, DiffType.Source);
             Assert(!fresh.TryRestoreLayout(snapshot), "do not restore layout when record identity changes");
