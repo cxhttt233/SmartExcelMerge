@@ -27,6 +27,7 @@ namespace ExcelMerge.RegressionTests
             settings.Ensure();
             typeof(ExcelMerge.GUI.App).GetProperty("Setting", BindingFlags.Instance | BindingFlags.Public)
                 .SetValue(app, settings, null);
+            Run("workbook sheet guard", WorkbookSheetGuard);
             Run("auto", Auto);
             Run("manual single", Single);
             Run("composite", Composite);
@@ -45,6 +46,41 @@ namespace ExcelMerge.RegressionTests
             Run("many added rows are matched efficiently", LargeAddedRows);
             Console.WriteLine(failures == 0 ? "All regression tests passed." : failures + " failed.");
             return failures == 0 ? 0 : 1;
+        }
+
+        private static void WorkbookSheetGuard()
+        {
+            var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "SmartMerge-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(folder);
+            try
+            {
+                var path = System.IO.Path.Combine(folder, "guard.xlsx");
+                var book = new NPOI.XSSF.UserModel.XSSFWorkbook();
+                book.CreateSheet("First").CreateRow(0).CreateCell(0).SetCellValue("first");
+                book.CreateSheet("Target").CreateRow(0).CreateCell(0).SetCellValue("target");
+                using (var stream = System.IO.File.Create(path))
+                    book.Write(stream);
+                book.Close();
+                var before = System.IO.File.ReadAllBytes(path);
+                foreach (var name in new[] { "Missing", "", " ", null })
+                {
+                    bool rejected = false;
+                    try { ExcelWorkbookEditor.SetCellText(path, name, 0, 0, "wrong"); }
+                    catch (InvalidOperationException) { rejected = true; }
+                    Assert(rejected, "invalid sheet rejected");
+                    Assert(before.SequenceEqual(System.IO.File.ReadAllBytes(path)), "invalid sheet leaves file byte-identical");
+                }
+                ExcelWorkbookEditor.SetCellText(path, "Target", 0, 0, "updated");
+                using (var stream = System.IO.File.OpenRead(path))
+                {
+                    var reopened = NPOI.SS.UserModel.WorkbookFactory.Create(stream);
+                    Assert(reopened.NumberOfSheets == 2, "sheet count preserved");
+                    Assert(reopened.GetSheet("First").GetRow(0).GetCell(0).StringCellValue == "first", "other sheet unchanged");
+                    Assert(reopened.GetSheet("Target").GetRow(0).GetCell(0).StringCellValue == "updated", "target persisted");
+                    reopened.Close();
+                }
+            }
+            finally { System.IO.Directory.Delete(folder, true); }
         }
 
         private static ExcelSheet Sheet(params string[][] values)

@@ -168,7 +168,9 @@ namespace ExcelMerge
                     workbook = WorkbookFactory.Create(input);
                 }
 
-                var sheet = workbook.GetSheet(sheetName) ?? workbook.GetSheetAt(0);
+                var sheet = string.IsNullOrWhiteSpace(sheetName) ? null : workbook.GetSheet(sheetName);
+                if (sheet == null)
+                    throw new InvalidOperationException("Destination worksheet was not found: " + sheetName);
                 update(sheet);
 
                 using (var output = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
