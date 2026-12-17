@@ -139,7 +139,19 @@ namespace ExcelMerge
                 throw new FileNotFoundException("Original destination file was not found.", originalPath);
 
             var backupPath = CreateBackup(originalPath);
-            File.Copy(workingPath, originalPath, true);
+            // Stage on the destination volume; never truncate the original in place.
+            var fullPath = Path.GetFullPath(originalPath);
+            var stagedPath = fullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.Copy(workingPath, stagedPath, false);
+                File.Replace(stagedPath, fullPath, null);
+            }
+            finally
+            {
+                if (File.Exists(stagedPath))
+                    File.Delete(stagedPath);
+            }
             return backupPath;
         }
 

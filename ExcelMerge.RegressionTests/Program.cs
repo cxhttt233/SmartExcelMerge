@@ -70,7 +70,24 @@ namespace ExcelMerge.RegressionTests
                     Assert(rejected, "invalid sheet rejected");
                     Assert(before.SequenceEqual(System.IO.File.ReadAllBytes(path)), "invalid sheet leaves file byte-identical");
                 }
-                ExcelWorkbookEditor.SetCellText(path, "Target", 0, 0, "updated");
+                var working = System.IO.Path.Combine(folder, "working.xlsx");
+                System.IO.File.Copy(path, working);
+                ExcelWorkbookEditor.SetCellText(working, "Target", 0, 0, "updated");
+                var edited = System.IO.File.ReadAllBytes(working);
+                using (var locked = new System.IO.FileStream(path, System.IO.FileMode.Open,
+                    System.IO.FileAccess.Read, System.IO.FileShare.Read))
+                {
+                    bool rejected = false;
+                    try { ExcelWorkbookEditor.SaveWorkingCopyToOriginal(working, path); }
+                    catch (System.IO.IOException) { rejected = true; }
+                    Assert(rejected, "locked original rejects save");
+                    Assert(before.SequenceEqual(System.IO.File.ReadAllBytes(path)), "locked original remains byte-identical");
+                }
+                var backup = ExcelWorkbookEditor.SaveWorkingCopyToOriginal(working, path);
+                Assert(before.SequenceEqual(System.IO.File.ReadAllBytes(backup)), "backup preserves original bytes");
+                Assert(edited.SequenceEqual(System.IO.File.ReadAllBytes(path)), "saved original matches working copy");
+                Assert(edited.SequenceEqual(System.IO.File.ReadAllBytes(working)), "working copy unchanged by save");
+                Assert(!System.IO.Directory.GetFiles(folder, "*.tmp").Any(), "no staged file remains");
                 using (var stream = System.IO.File.OpenRead(path))
                 {
                     var reopened = NPOI.SS.UserModel.WorkbookFactory.Create(stream);
