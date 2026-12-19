@@ -74,6 +74,22 @@ namespace ExcelMerge.RegressionTests
                 System.IO.File.Copy(path, working);
                 ExcelWorkbookEditor.SetCellText(working, "Target", 0, 0, "updated");
                 var edited = System.IO.File.ReadAllBytes(working);
+                using (var lockedWorking = new System.IO.FileStream(working, System.IO.FileMode.Open,
+                    System.IO.FileAccess.Read, System.IO.FileShare.Read))
+                {
+                    bool rejected = false;
+                    try { ExcelWorkbookEditor.RestoreOriginalToWorkingCopy(path, working); }
+                    catch (System.IO.IOException) { rejected = true; }
+                    Assert(rejected, "locked working copy rejects restore");
+                    Assert(edited.SequenceEqual(System.IO.File.ReadAllBytes(working)), "failed restore preserves edits");
+                }
+                ExcelWorkbookEditor.RestoreOriginalToWorkingCopy(path, working);
+                Assert(before.SequenceEqual(System.IO.File.ReadAllBytes(working)), "restore matches original bytes");
+                var newWorking = System.IO.Path.Combine(folder, "new-working.xlsx");
+                ExcelWorkbookEditor.RestoreOriginalToWorkingCopy(path, newWorking);
+                Assert(before.SequenceEqual(System.IO.File.ReadAllBytes(newWorking)), "restore creates missing copy");
+                ExcelWorkbookEditor.SetCellText(working, "Target", 0, 0, "updated");
+                edited = System.IO.File.ReadAllBytes(working);
                 using (var locked = new System.IO.FileStream(path, System.IO.FileMode.Open,
                     System.IO.FileAccess.Read, System.IO.FileShare.Read))
                 {

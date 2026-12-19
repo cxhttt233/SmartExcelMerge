@@ -163,7 +163,21 @@ namespace ExcelMerge
             if (!File.Exists(originalPath))
                 throw new FileNotFoundException("Original destination file was not found.", originalPath);
 
-            File.Copy(originalPath, workingPath, true);
+            var fullPath = Path.GetFullPath(workingPath);
+            var stagedPath = fullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.Copy(originalPath, stagedPath, false);
+                if (File.Exists(fullPath))
+                    File.Replace(stagedPath, fullPath, null);
+                else
+                    File.Move(stagedPath, fullPath);
+            }
+            finally
+            {
+                if (File.Exists(stagedPath))
+                    File.Delete(stagedPath);
+            }
         }
 
         private static void UpdateWorkbook(string path, string sheetName, Action<ISheet> update)
@@ -171,7 +185,7 @@ namespace ExcelMerge
             if (!IsEditableWorkbook(path))
                 throw new NotSupportedException("Only .xls and .xlsx files can be edited in the diff window.");
 
-            var tempPath = path + ".tmp";
+            var tempPath = Path.GetFullPath(path) + "." + Guid.NewGuid().ToString("N") + ".tmp";
             IWorkbook workbook = null;
             try
             {
@@ -185,7 +199,7 @@ namespace ExcelMerge
                     throw new InvalidOperationException("Destination worksheet was not found: " + sheetName);
                 update(sheet);
 
-                using (var output = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                using (var output = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
                     workbook.Write(output);
                 }
@@ -193,7 +207,7 @@ namespace ExcelMerge
                 ExcelUtility.DisposeWorkbook(workbook);
                 workbook = null;
 
-                File.Copy(tempPath, path, true);
+                File.Replace(tempPath, Path.GetFullPath(path), null);
             }
             finally
             {
